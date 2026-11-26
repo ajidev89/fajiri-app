@@ -3,7 +3,7 @@ import { storage } from "./storage";
 import { useAuthStore } from "@/store/useAuthStore";
 
 const api = axios.create({
-    baseURL: "https://api.fajiri.org/v1",
+    baseURL: import.meta.env.VITE_API_URL || "https://api.fajiri.org/v1",
     headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
@@ -184,6 +184,107 @@ export const authApi = {
         return await api.get("/countries");
     },
 };
+
+export type AccountType = "local" | "iban" | "swift";
+
+export interface WithdrawalAccount {
+    id: number;
+    account_type: AccountType;
+    country: string | null;
+    currency: string | null;
+    bank_name: string | null;
+    bank_code: string | null;
+    account_name: string | null;
+    account_number: string | null;
+    routing_number: string | null;
+    iban: string | null;
+    swift_code: string | null;
+    sort_code: string | null;
+    bank_address: string | null;
+    account_holder_address: string | null;
+}
+
+export type WithdrawalAccountInput = Partial<Omit<WithdrawalAccount, "id">> & { pin: string };
+
+export interface WithdrawalRequest {
+    id: string;
+    reference: string;
+    amount: number;
+    currency: string;
+    status: "pending" | "approved" | "paid" | "rejected" | "cancelled";
+    status_label: string;
+    account: Partial<WithdrawalAccount>;
+    payout_reference: string | null;
+    rejection_reason: string | null;
+    paid_at: string | null;
+    created_at: string;
+}
+
+export interface Bank {
+    name: string;
+    code: string;
+}
+
+export const walletApi = {
+    getAccount: async (): Promise<WithdrawalAccount | null> => {
+        const response = await api.get("/withdrawals");
+        const rows = response.data.data?.data ?? [];
+        return rows[0] ?? null;
+    },
+
+    saveAccount: async (data: WithdrawalAccountInput, id?: number) => {
+        const response = id
+            ? await api.put(`/withdrawals/${id}`, data)
+            : await api.post("/withdrawals", data);
+        return response.data.data as WithdrawalAccount;
+    },
+
+    deleteAccount: async (id: number) => {
+        await api.delete(`/withdrawals/${id}`);
+    },
+
+    getBanks: async (): Promise<Bank[]> => {
+        const response = await api.get("/withdrawals/banks");
+        return response.data.data ?? [];
+    },
+
+    resolveAccount: async (accountNumber: string, bankCode: string) => {
+        const response = await api.get("/withdrawals/resolve-bank-account", {
+            params: { account_number: accountNumber, bank_code: bankCode },
+        });
+        return response.data.data as { account_name?: string };
+    },
+
+    withdraw: async (data: { amount: number; pin: string; note?: string }) => {
+        const response = await api.post("/withdrawals/withdraw", data);
+        await authApi.getCurrentUser();
+        return response.data.data as WithdrawalRequest;
+    },
+
+    getRequests: async (): Promise<WithdrawalRequest[]> => {
+        const response = await api.get("/withdrawals/requests");
+        return response.data.data ?? [];
+    },
+
+    cancelRequest: async (id: string) => {
+        const response = await api.post(`/withdrawals/requests/${id}/cancel`);
+        await authApi.getCurrentUser();
+        return response.data.data as WithdrawalRequest;
+    },
+
+    setPin: async (data: { pin: string; pin_confirmation: string; current_pin?: string }) => {
+        const response = await api.post("/user/pin", data);
+        await authApi.getCurrentUser();
+        return response.data;
+    },
+};
+
+/** Reads the API's error message from a failed request. */
+export function apiError(err: unknown, fallback: string): string {
+    const data = (err as { response?: { data?: { message?: string; errors?: Record<string, string[]> } } })?.response?.data;
+    const firstFieldError = data?.errors ? Object.values(data.errors)[0]?.[0] : undefined;
+    return firstFieldError || data?.message || fallback;
+}
 
 export default api;
 

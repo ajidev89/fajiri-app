@@ -20,10 +20,12 @@ import {
     Loader2,
     CheckCircle2,
     Copy,
+    Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
 import { authApi } from "@/lib/api";
 import { storage } from "@/lib/storage";
+import WalletTab from "@/pages/profile/WalletTab";
 
 function startPlanUpgrade(navigate: ReturnType<typeof useNavigate>) {
     storage.set("is_upgrading", true);
@@ -35,7 +37,7 @@ export default function Profile() {
     const [searchParams] = useSearchParams();
     const initialTab = searchParams.get("tab");
     const [activeTab, setActiveTab] = useState(
-        initialTab === "billing" || initialTab === "history"
+        initialTab === "billing" || initialTab === "history" || initialTab === "wallet"
             ? initialTab
             : "information",
     );
@@ -43,6 +45,7 @@ export default function Profile() {
     const tabs = [
         { id: "information", label: "Information", icon: User },
         { id: "billing", label: "Billing", icon: CreditCard },
+        { id: "wallet", label: "Wallet", icon: Wallet },
         { id: "history", label: "History", icon: HistoryIcon },
     ];
 
@@ -56,8 +59,8 @@ export default function Profile() {
                         Account Settings
                     </h1>
                     <p className="text-slate-500">
-                        Manage your profile, billing, and view your transaction
-                        history.
+                        Manage your profile, billing and wallet, and view your
+                        transaction history.
                     </p>
                 </div>
 
@@ -91,6 +94,7 @@ export default function Profile() {
                             <InformationTab user={user} />
                         )}
                         {activeTab === "billing" && <BillingTab user={user} />}
+                        {activeTab === "wallet" && <WalletTab />}
                         {activeTab === "history" && <HistoryTab />}
                     </div>
                 </div>
@@ -265,7 +269,9 @@ function InformationTab({ user }: { user: any }) {
                     </div>
                     <div>
                         <p className="text-sm text-slate-500 font-medium">Expiry Plan Date</p>
-                        <p className="font-semibold text-slate-900">{formatDate(user?.plan?.expires_at)}</p>
+                        <p className="font-semibold text-slate-900">
+                            {user?.plan && !user.plan.expires_at ? "Lifetime" : formatDate(user?.plan?.expires_at)}
+                        </p>
                     </div>
                 </div>
 
@@ -322,7 +328,7 @@ function BillingTab({ user }: { user: any }) {
                                     {plan.name}
                                 </h3>
                                 <p className="text-slate-500 font-medium">
-                                    Billed annually • {plan.currency}{" "}
+                                    One-time lifetime contribution • {plan.currency}{" "}
                                     {Number(plan.price).toLocaleString()}
                                 </p>
                             </div>
@@ -392,7 +398,7 @@ function HistoryTab() {
                     Membership History
                 </CardTitle>
                 <CardDescription>
-                    A record of all your plan contributions and renewals.
+                    A record of your one-time lifetime membership contributions.
                 </CardDescription>
             </CardHeader>
             <CardContent className="p-0">
