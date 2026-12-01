@@ -185,7 +185,8 @@ export const authApi = {
     },
 };
 
-export type AccountType = "local" | "iban" | "swift";
+/** nuban = Nigeria, aba = US, local = any other domestic account. */
+export type AccountType = "nuban" | "aba" | "local" | "iban" | "swift";
 
 export interface WithdrawalAccount {
     id: number;

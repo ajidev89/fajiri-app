@@ -326,9 +326,11 @@ function AccountForm({
     const { user } = useAuthStore();
     const country: string = (existing?.country || user?.country_data?.iso2 || "").toUpperCase();
     const isNigeria = country === "NG";
+    // The domestic option is named after the country's routing scheme.
+    const domestic: AccountType = isNigeria ? "nuban" : country === "US" ? "aba" : "local";
 
     const [fields, setFields] = useState<AccountFields>({
-        account_type: existing?.account_type ?? "local",
+        account_type: !existing?.account_type || existing.account_type === "local" ? domestic : existing.account_type,
         account_name: existing?.account_name ?? "",
         bank_name: existing?.bank_name ?? "",
         bank_code: existing?.bank_code ?? "",
@@ -347,7 +349,8 @@ function AccountForm({
 
     const set = (key: keyof AccountFields, value: string) => setFields((prev) => ({ ...prev, [key]: value }));
     const type = fields.account_type;
-    const usesNigerianBanks = isNigeria && type === "local";
+    const isDomestic = type === "nuban" || type === "aba" || type === "local";
+    const usesNigerianBanks = type === "nuban";
 
     useEffect(() => {
         if (!usesNigerianBanks || banks.length) return;
@@ -392,7 +395,15 @@ function AccountForm({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     {(
                         [
-                            ["local", "Local bank", "Account number in your country"],
+                            [
+                                domestic,
+                                "Local bank",
+                                domestic === "nuban"
+                                    ? "Nigerian bank (NUBAN)"
+                                    : domestic === "aba"
+                                      ? "US bank (ABA routing number)"
+                                      : "Account number in your country",
+                            ],
                             ["iban", "IBAN", "Europe, UK, Middle East"],
                             ["swift", "International", "SWIFT / wire transfer"],
                         ] as [AccountType, string, string][]
@@ -456,11 +467,32 @@ function AccountForm({
                     <TextField id="iban" label="IBAN" value={fields.iban} onChange={(v) => set("iban", v.toUpperCase())} placeholder="DE89 3704 0044 0532 0130 00" />
                 )}
 
-                {type !== "local" && (
+                {!isDomestic && (
                     <TextField id="swift_code" label="SWIFT / BIC" value={fields.swift_code} onChange={(v) => set("swift_code", v.toUpperCase())} placeholder="COBADEFFXXX" />
                 )}
 
-                {type === "local" && !isNigeria && (
+                {type === "swift" && (
+                    <TextField
+                        id="routing_number"
+                        label="Routing / transit number (if any)"
+                        value={fields.routing_number}
+                        onChange={(v) => set("routing_number", v)}
+                        placeholder="e.g. 021000021 (US) or 11000-000 (Canada)"
+                    />
+                )}
+
+                {type === "aba" && (
+                    <TextField
+                        id="routing_number"
+                        label="ABA routing number"
+                        value={fields.routing_number}
+                        onChange={(v) => set("routing_number", v.replace(/\D/g, "").slice(0, 9))}
+                        inputMode="numeric"
+                        placeholder="021000021"
+                    />
+                )}
+
+                {type === "local" && (
                     <>
                         <TextField id="routing_number" label="Routing / transit number (if any)" value={fields.routing_number} onChange={(v) => set("routing_number", v)} />
                         <TextField id="sort_code" label="Sort code / branch code (if any)" value={fields.sort_code} onChange={(v) => set("sort_code", v)} />
@@ -480,7 +512,7 @@ function AccountForm({
                     </div>
                 </div>
 
-                {type !== "local" && (
+                {!isDomestic && (
                     <>
                         <TextField id="bank_address" label="Bank address (optional)" value={fields.bank_address} onChange={(v) => set("bank_address", v)} />
                         <TextField id="account_holder_address" label="Your address (optional)" value={fields.account_holder_address} onChange={(v) => set("account_holder_address", v)} />
