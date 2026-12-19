@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
-import { Banknote, KeyRound, Landmark, Loader2, Pencil, ShieldAlert, Trash2, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Banknote, History, KeyRound, Landmark, Loader2, Pencil, ShieldAlert, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { apiError, walletApi } from "@/lib/api";
-import type { AccountType, Bank, WithdrawalAccount, WithdrawalRequest } from "@/lib/api";
+import type { AccountType, Bank, WalletTransaction, WithdrawalAccount, WithdrawalRequest } from "@/lib/api";
 import { useAuthStore } from "@/store/useAuthStore";
 
 const BRAND = "bg-[#002B49] hover:bg-[#001F35]";
@@ -153,6 +153,8 @@ export default function WalletTab() {
                     />
                 </CardContent>
             </Card>
+
+            <WalletHistory />
 
             <RequestHistory
                 requests={requests}
@@ -634,6 +636,149 @@ function WithdrawForm({
                 </Button>
             </div>
         </form>
+    );
+}
+
+const TRANSACTION_STATUS_STYLES: Record<string, string> = {
+    pending: "bg-amber-100 text-amber-700",
+    completed: "bg-green-100 text-green-700",
+    failed: "bg-red-100 text-red-700",
+};
+
+function WalletHistory() {
+    const { user } = useAuthStore();
+    const [items, setItems] = useState<WalletTransaction[]>([]);
+    const [page, setPage] = useState(1);
+    const [lastPage, setLastPage] = useState(1);
+    const [loading, setLoading] = useState(true);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const [failed, setFailed] = useState(false);
+
+    // Reload when the balance changes (a withdrawal or cancellation).
+    const balance = user?.wallet?.balance;
+
+    useEffect(() => {
+        // A reload keeps the current list on screen until the new one arrives.
+        let active = true;
+        walletApi
+            .getTransactions(1)
+            .then((res) => {
+                if (!active) return;
+                setFailed(false);
+                setItems(res.items);
+                setPage(res.currentPage);
+                setLastPage(res.lastPage);
+            })
+            .catch(() => active && setFailed(true))
+            .finally(() => active && setLoading(false));
+        return () => {
+            active = false;
+        };
+    }, [balance]);
+
+    const loadMore = async () => {
+        setLoadingMore(true);
+        try {
+            const res = await walletApi.getTransactions(page + 1);
+            setItems((prev) => [...prev, ...res.items.filter((t) => !prev.some((p) => p.id === t.id))]);
+            setPage(res.currentPage);
+            setLastPage(res.lastPage);
+        } catch (err) {
+            toast.error(apiError(err, "Could not load more history."));
+        } finally {
+            setLoadingMore(false);
+        }
+    };
+
+    return (
+        <Card className="border-slate-100 shadow-sm rounded-2xl overflow-hidden">
+            <CardHeader className="bg-white border-b border-slate-50 p-6">
+                <CardTitle className="text-xl font-bold flex items-center gap-2">
+                    <History size={20} /> Wallet history
+                </CardTitle>
+                <CardDescription>
+                    Every payment into and out of your wallet. Pending amounts aren&apos;t in your balance yet.
+                </CardDescription>
+            </CardHeader>
+            <CardContent className="p-0">
+                {loading ? (
+                    <div className="flex items-center justify-center py-12">
+                        <Loader2 className="animate-spin h-6 w-6 text-[#002B49]" />
+                    </div>
+                ) : failed ? (
+                    <p className="text-center text-slate-500 font-medium py-12">Could not load your wallet history.</p>
+                ) : items.length === 0 ? (
+                    <p className="text-center text-slate-500 font-medium py-12">No wallet activity yet.</p>
+                ) : (
+                    <>
+                        <ul className="divide-y divide-slate-50">
+                            {items.map((t) => (
+                                <TransactionRow key={t.id} transaction={t} />
+                            ))}
+                        </ul>
+                        {page < lastPage && (
+                            <div className="p-4 flex justify-center border-t border-slate-50">
+                                <Button
+                                    variant="outline"
+                                    onClick={loadMore}
+                                    disabled={loadingMore}
+                                    className="rounded-xl border-slate-200 font-bold"
+                                >
+                                    {loadingMore && <Loader2 className="animate-spin mr-2" size={14} />}
+                                    Show more
+                                </Button>
+                            </div>
+                        )}
+                    </>
+                )}
+            </CardContent>
+        </Card>
+    );
+}
+
+function TransactionRow({ transaction: t }: { transaction: WalletTransaction }) {
+    const incoming = t.type === "deposit";
+    const pending = t.status === "pending";
+    const isReferral = t.description === "Referral bonus";
+
+    return (
+        <li className="px-6 py-4 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-4 min-w-0">
+                <div
+                    className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${
+                        incoming ? "bg-green-50 text-green-600" : "bg-red-50 text-red-600"
+                    }`}
+                >
+                    {incoming ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}
+                </div>
+                <div className="min-w-0">
+                    <p className="font-bold text-slate-900 truncate">{t.description || (incoming ? "Money in" : "Money out")}</p>
+                    <p className="text-xs text-slate-500 truncate">
+                        {new Date(t.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                        {t.reference && (
+                            <>
+                                {" · "}
+                                <span className="font-mono">{t.reference}</span>
+                            </>
+                        )}
+                    </p>
+                    {pending && isReferral && (
+                        <p className="text-xs text-amber-700 mt-1">Paid once the person you referred activates a paid membership.</p>
+                    )}
+                </div>
+            </div>
+            <div className="text-right shrink-0 space-y-1">
+                <p className={`font-bold ${pending ? "text-slate-400" : incoming ? "text-green-600" : "text-slate-900"}`}>
+                    {incoming ? "+" : "−"}
+                    {money(t.currency, t.amount)}
+                </p>
+                <Badge
+                    className={`${TRANSACTION_STATUS_STYLES[t.status] ?? "bg-slate-100 text-slate-600"} border-0 font-bold px-2 uppercase text-[10px]`}
+                >
+                    {t.status}
+                </Badge>
+            </div>
+        </li>
     );
 }
 

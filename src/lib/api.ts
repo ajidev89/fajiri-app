@@ -226,7 +226,37 @@ export interface Bank {
     code: string;
 }
 
+export interface WalletTransaction {
+    id: string;
+    amount: number | string;
+    type: "deposit" | "withdrawal" | "transfer";
+    currency: string;
+    description: string | null;
+    reference: string | null;
+    status: "pending" | "completed" | "failed" | string;
+    created_at: string;
+}
+
+export interface WalletTransactionPage {
+    items: WalletTransaction[];
+    currentPage: number;
+    lastPage: number;
+    total: number;
+}
+
 export const walletApi = {
+    /** Every movement in the wallet, newest first, 10 per page. */
+    getTransactions: async (page = 1): Promise<WalletTransactionPage> => {
+        const response = await api.get("/user/transactions", { params: { page } });
+        const meta = response.data.meta ?? {};
+        return {
+            items: response.data.data ?? [],
+            currentPage: meta.current_page ?? page,
+            lastPage: meta.last_page ?? 1,
+            total: meta.total ?? 0,
+        };
+    },
+
     getAccount: async (): Promise<WithdrawalAccount | null> => {
         const response = await api.get("/withdrawals");
         const rows = response.data.data?.data ?? [];
