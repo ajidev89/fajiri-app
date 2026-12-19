@@ -811,7 +811,7 @@ export default function RegisterPage() {
                                     required
                                     value={formData.phone || ""}
                                     onChange={handleInputChange}
-                                    placeholder="e.g. +2348000000000"
+                                    placeholder="e.g. +12360000000"
                                     className="h-11 bg-slate-50 border-slate-200 focus:bg-white"
                                 />
                             </div>

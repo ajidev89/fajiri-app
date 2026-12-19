@@ -233,7 +233,7 @@ export default function LoginPage() {
                                     required
                                     value={formData.phone}
                                     onChange={handleInputChange}
-                                    placeholder="e.g. +2348000000000"
+                                    placeholder="e.g. +12360000000"
                                     className="h-12 bg-slate-50 border-slate-200 focus:bg-white transition-colors rounded-xl"
                                 />
                             </div>
