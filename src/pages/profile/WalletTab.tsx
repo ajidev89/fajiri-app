@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
-import { ArrowDownLeft, ArrowUpRight, Banknote, History, KeyRound, Landmark, Loader2, Pencil, ShieldAlert, Trash2, Wallet } from "lucide-react";
+import type { FormEvent } from "react";
+import { ArrowDownLeft, ArrowUpRight, Banknote, History, KeyRound, Landmark, Loader2, Pencil, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,7 +56,6 @@ export default function WalletTab() {
     const currency = user?.wallet?.currency || user?.preferred_currency_code || "";
     const balance = Number(user?.wallet?.balance ?? 0);
     const hasPin = Boolean(user?.has_pin);
-    const kycApproved = user?.kyc_status === "approved";
     const openRequest = requests.find((r) => r.status === "pending" || r.status === "approved");
 
     if (loading) {
@@ -85,12 +84,6 @@ export default function WalletTab() {
                     </p>
                 )}
             </div>
-
-            {!kycApproved && (
-                <Notice icon={<ShieldAlert size={18} />}>
-                    You need to complete identity verification (KYC) in the Fajiri mobile app before you can withdraw.
-                </Notice>
-            )}
 
             {!hasPin && <PinCard />}
 
@@ -143,11 +136,9 @@ export default function WalletTab() {
                                 ? "Add a bank account first."
                                 : !hasPin
                                   ? "Set your transaction PIN first."
-                                  : !kycApproved
-                                    ? "Complete KYC verification first."
-                                    : openRequest
-                                      ? `You already have a request in progress (${openRequest.reference}).`
-                                      : null
+                                  : openRequest
+                                    ? `You already have a request in progress (${openRequest.reference}).`
+                                    : null
                         }
                         onSubmitted={(created) => setRequests((prev) => [created, ...prev])}
                     />
@@ -160,15 +151,6 @@ export default function WalletTab() {
                 requests={requests}
                 onCancelled={(updated) => setRequests((prev) => prev.map((r) => (r.id === updated.id ? updated : r)))}
             />
-        </div>
-    );
-}
-
-function Notice({ icon, children }: { icon: ReactNode; children: ReactNode }) {
-    return (
-        <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-            <span className="mt-0.5 shrink-0">{icon}</span>
-            <p>{children}</p>
         </div>
     );
 }
