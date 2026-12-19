@@ -185,8 +185,8 @@ export const authApi = {
     },
 };
 
-/** nuban = Nigeria, aba = US, local = any other domestic account. */
-export type AccountType = "nuban" | "aba" | "local" | "iban" | "swift";
+/** nuban = Nigeria, aba = US, local = any other domestic account, interac = Canada (Interac e-Transfer). */
+export type AccountType = "nuban" | "aba" | "local" | "iban" | "swift" | "interac";
 
 export interface WithdrawalAccount {
     id: number;
@@ -203,6 +203,8 @@ export interface WithdrawalAccount {
     sort_code: string | null;
     bank_address: string | null;
     account_holder_address: string | null;
+    /** Email or mobile number registered for Interac e-Transfer. */
+    interac_contact: string | null;
 }
 
 export type WithdrawalAccountInput = Partial<Omit<WithdrawalAccount, "id">> & { pin: string };

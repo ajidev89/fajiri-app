@@ -27,6 +27,7 @@ function money(currency: string | null | undefined, amount: number | string | nu
 }
 
 function maskedAccount(account: Partial<WithdrawalAccount>) {
+    if (account.account_type === "interac") return `Interac e-Transfer ${account.interac_contact ?? ""}`.trim();
     const value = account.account_number || account.iban || "";
     return value ? `•••• ${value.slice(-4)}` : "";
 }
@@ -244,6 +245,7 @@ function AccountSummary({
 
     const rows: [string, string | null][] = [
         ["Account name", account.account_name],
+        ["Interac e-Transfer", account.account_type === "interac" ? account.interac_contact : null],
         ["Bank", account.bank_name],
         ["Account number", account.account_number],
         ["IBAN", account.iban],
@@ -294,6 +296,7 @@ type AccountFields = {
     swift_code: string;
     bank_address: string;
     account_holder_address: string;
+    interac_contact: string;
 };
 
 function AccountForm({
@@ -310,6 +313,7 @@ function AccountForm({
     const { user } = useAuthStore();
     const country: string = (existing?.country || user?.country_data?.iso2 || "").toUpperCase();
     const isNigeria = country === "NG";
+    const allowsInterac = country === "CA";
     // The domestic option is named after the country's routing scheme.
     const domestic: AccountType = isNigeria ? "nuban" : country === "US" ? "aba" : "local";
 
@@ -325,6 +329,7 @@ function AccountForm({
         swift_code: existing?.swift_code ?? "",
         bank_address: existing?.bank_address ?? "",
         account_holder_address: existing?.account_holder_address ?? "",
+        interac_contact: existing?.interac_contact ?? "",
     });
     const [pin, setPin] = useState("");
     const [saving, setSaving] = useState(false);
@@ -333,7 +338,8 @@ function AccountForm({
 
     const set = (key: keyof AccountFields, value: string) => setFields((prev) => ({ ...prev, [key]: value }));
     const type = fields.account_type;
-    const isDomestic = type === "nuban" || type === "aba" || type === "local";
+    const isInterac = type === "interac";
+    const isDomestic = type === "nuban" || type === "aba" || type === "local" || isInterac;
     const usesNigerianBanks = type === "nuban";
 
     useEffect(() => {
@@ -376,7 +382,7 @@ function AccountForm({
         <form onSubmit={submit} className="space-y-6">
             <div className="space-y-2">
                 <Label>Account type</Label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className={`grid grid-cols-1 gap-2 ${allowsInterac ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}>
                     {(
                         [
                             [
@@ -388,6 +394,7 @@ function AccountForm({
                                       ? "US bank (ABA routing number)"
                                       : "Account number in your country",
                             ],
+                            ...(allowsInterac ? [["interac", "Interac", "e-Transfer to your email or phone"]] : []),
                             ["iban", "IBAN", "Europe, UK, Middle East"],
                             ["swift", "International", "SWIFT / wire transfer"],
                         ] as [AccountType, string, string][]
@@ -408,7 +415,15 @@ function AccountForm({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {usesNigerianBanks ? (
+                {isInterac ? (
+                    <TextField
+                        id="interac_contact"
+                        label="Interac e-Transfer email or mobile number"
+                        value={fields.interac_contact}
+                        onChange={(v) => set("interac_contact", v)}
+                        placeholder="you@example.com or 416 555 0123"
+                    />
+                ) : usesNigerianBanks ? (
                     <div className="space-y-2">
                         <Label htmlFor="bank">Bank</Label>
                         <select
@@ -433,7 +448,7 @@ function AccountForm({
                     <TextField id="bank_name" label="Bank name" value={fields.bank_name} onChange={(v) => set("bank_name", v)} />
                 )}
 
-                {type !== "iban" && (
+                {type !== "iban" && !isInterac && (
                     <TextField
                         id="account_number"
                         label="Account number"
